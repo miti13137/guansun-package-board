@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#173d63"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="觀日包裹"><title>觀日大地｜電子包裹白板</title>
+<meta name="theme-color" content="#173d63"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="觀日包裹"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/parcel-180.png"><title>觀日大地｜電子包裹白板</title>
 <style>
 :root {
   font-family: "Microsoft JhengHei", Arial, sans-serif;
@@ -97,7 +97,7 @@ footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
     <div class="stat"><strong id="totalPackages">—</strong><span>未領包裹總數</span></div>
     <div class="stat"><strong id="totalHouseholds">—</strong><span>待領住戶數</span></div>
   </section>
-  <div id="notice">正在載入資料…</div>
+  <div id="notice" role="status">正在載入資料…</div>
   <section class="areas" id="areas"></section>
 </main>
 <footer>查詢畫面每 60 秒重新讀取｜最後同步：<span id="lastSync">—</span></footer>
@@ -118,7 +118,7 @@ function renderAreas(rows) {
   for (const area of AREA_NAMES) {
     const records = rows.filter(row => row.area === area)
       .sort((a, b) => safeText(a.address_label)
-      .localeCompare(safeText(b.address_label), "zh-Hant"));
+      .localeCompare(safeText(b.address_label), "zh-Hant", {numeric: true}));
 
     const section = document.createElement("section");
     section.className = "area";
@@ -170,20 +170,19 @@ async function fetchTable(table, query = "") {
       headers: {
         "apikey": PUBLISHABLE_KEY
       },
-      cache: "no-store"
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000)
     }
   );
   if (!response.ok) throw new Error("讀取失敗：" + response.status);
   return response.json();
 }
 
+let refreshing = false;
 async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
   const notice = document.getElementById("notice");
-
-  if (PUBLISHABLE_KEY.startsWith("請替換")) {
-    notice.textContent = "尚未設定 Supabase 公開金鑰";
-    return;
-  }
 
   try {
     const [rows, statuses] = await Promise.all([
@@ -193,8 +192,24 @@ async function refresh() {
     ]);
 
     const status = statuses[0];
-    if (!status || !status.last_success_at || rows.some(r=>!AREA_NAMES.includes(r.area)||!Number.isInteger(r.package_count)||r.package_count<1) || rows.length!==Number(status.total_households) || rows.reduce((n,r)=>n+r.package_count,0)!==Number(status.total_packages)) throw new Error("資料不一致");
-    if(rows.some(r=>String(r.address_label).includes("測試"))) { notice.textContent="系統測試中，尚未正式同步，請洽管理室"; return; }
+    const lastSuccess = Date.parse(status?.last_success_at);
+    const labels = new Set();
+    const invalid = rows.some(row => {
+      const key = JSON.stringify([row.area, row.address_label]);
+      const duplicate = labels.has(key);
+      labels.add(key);
+      return duplicate || !AREA_NAMES.includes(row.area) ||
+        !safeText(row.address_label).trim() || !Number.isInteger(row.package_count) ||
+        row.package_count < 1;
+    });
+    if (!Number.isFinite(lastSuccess) || invalid ||
+        rows.length !== Number(status.total_households) ||
+        rows.reduce((sum, row) => sum + row.package_count, 0) !== Number(status.total_packages)) {
+      throw new Error("資料不一致");
+    }
+    if (rows.some(row => safeText(row.address_label).includes("測試"))) {
+      throw new Error("測試資料");
+    }
     renderAreas(rows);
 
     document.getElementById("totalPackages").textContent =
@@ -218,6 +233,8 @@ async function refresh() {
   } catch (error) {
     notice.textContent = "⚠ 目前無法取得最新資料，請稍後再試";
     console.error(error);
+  } finally {
+    refreshing = false;
   }
 }
 

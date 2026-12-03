@@ -1,0 +1,6 @@
+{
+  "name": "guansun-package-sync",
+  "version": "2.0.0",
+  "private": true,
+  "dependencies": { "playwright-core": "1.58.2" }
+}

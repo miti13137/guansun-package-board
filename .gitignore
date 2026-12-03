@@ -1,0 +1,7 @@
+node_modules/
+households.json
+secret.dpapi
+profile/
+status.json
+status.tmp
+sync-now
