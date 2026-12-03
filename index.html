@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>觀日大地｜電子包裹白板</title>
+<meta name="theme-color" content="#173d63"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="觀日包裹"><title>觀日大地｜電子包裹白板</title>
 <style>
 :root {
   font-family: "Microsoft JhengHei", Arial, sans-serif;
@@ -100,7 +100,7 @@ footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
   <div id="notice">正在載入資料…</div>
   <section class="areas" id="areas"></section>
 </main>
-<footer>資料每 60 秒自動更新｜最後同步：<span id="lastSync">—</span></footer>
+<footer>查詢畫面每 60 秒重新讀取｜最後同步：<span id="lastSync">—</span></footer>
 
 <script>
 const PROJECT_URL = "https://sabbmjzhprqiepwnqtvn.supabase.co";
@@ -193,6 +193,8 @@ async function refresh() {
     ]);
 
     const status = statuses[0];
+    if (!status || !status.last_success_at || rows.some(r=>!AREA_NAMES.includes(r.area)||!Number.isInteger(r.package_count)||r.package_count<1) || rows.length!==Number(status.total_households) || rows.reduce((n,r)=>n+r.package_count,0)!==Number(status.total_packages)) throw new Error("資料不一致");
+    if(rows.some(r=>String(r.address_label).includes("測試"))) { notice.textContent="系統測試中，尚未正式同步，請洽管理室"; return; }
     renderAreas(rows);
 
     document.getElementById("totalPackages").textContent =
@@ -208,7 +210,7 @@ async function refresh() {
       : "尚未同步";
 
     const stale = !lastSync ||
-      Date.now() - new Date(lastSync).getTime() > 5 * 60 * 1000;
+      Date.now() - new Date(lastSync).getTime() > 3 * 60 * 1000;
 
     notice.textContent = stale
       ? "⚠ 資料尚未更新，請以管理室資訊為準"
@@ -219,9 +221,10 @@ async function refresh() {
   }
 }
 
-renderAreas([]);
+document.getElementById("areas").textContent = "等待資料載入";
 refresh();
 setInterval(refresh, 60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
 </script>
 </body>
 </html>
