@@ -53,26 +53,34 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
   font-size: 23px;
 }
 .area h2 small { float: right; font-size: 15px; margin-top: 5px; }
-.items { padding: 10px; }
+.items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
 .item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 13px 12px;
-  border-bottom: 1px solid #edf0f4;
-  font-size: 20px;
+  min-width: 0;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid #e3ebf4;
+  border-radius: 10px;
+  font-size: 18px;
 }
-.item:last-child { border-bottom: none; }
+.item > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .count {
   background: #173d63;
   color: white;
   border-radius: 9px;
-  padding: 5px 12px;
+  padding: 4px 7px;
+  font-size: 16px;
   font-weight: bold;
   white-space: nowrap;
 }
-.empty { padding: 22px 10px; text-align: center; color: #8793a2; }
+.empty { grid-column: 1 / -1; padding: 22px 10px; text-align: center; color: #8793a2; }
 footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
 @media (max-width: 700px) {
   header { padding: 18px 10px; }
