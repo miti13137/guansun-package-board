@@ -82,6 +82,9 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
 }
 .empty { grid-column: 1 / -1; padding: 22px 10px; text-align: center; color: #8793a2; }
 footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
+@media (min-width: 1050px) {
+  .items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 700px) {
   header { padding: 18px 10px; }
   main { padding: 10px; }
