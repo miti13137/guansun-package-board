@@ -145,7 +145,13 @@ while (true) {
         method:"POST", headers:{apikey:key, "Content-Type":"application/json"},
         body:JSON.stringify({p_rows:rows}), signal:AbortSignal.timeout(15000)
       });
-      if (!result.ok) throw new Error("Supabase 同步失敗（HTTP " + result.status + "）");
+      if (!result.ok) {
+        const failure = await result.json().catch(() => null);
+        const code = /^(?:[0-9A-Z]{5}|PGRST[0-9]{3})$/.test(failure?.code ?? "")
+          ? "／" + failure.code
+          : "";
+        throw new Error("Supabase 同步失敗（HTTP " + result.status + code + "）");
+      }
       lastSuccess = new Date().toISOString();
       await status("同步成功，共 " + rows.reduce((sum, row) => sum + row.package_count, 0) + " 件");
     } catch (error) {
