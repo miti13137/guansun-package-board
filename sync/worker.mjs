@@ -2,7 +2,7 @@ import { chromium } from "playwright-core";
 import { readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { summarize } from "./households.mjs";
 
-const source = "https://kingnetsmart.com.tw/community/postalList.aspx";
+const source = "https://www.kingnetsmart.com.tw/community/postalList.aspx";
 const project = "https://sabbmjzhprqiepwnqtvn.supabase.co";
 const interval = 60_000;
 
