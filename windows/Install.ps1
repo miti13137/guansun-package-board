@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 Get-Command node.exe, npm.cmd | Out-Null
-$version = [int]((& node.exe -p 'process.versions.node.split(".")[0]'))
+$version = [int](((& node.exe --version).TrimStart('v')).Split('.')[0])
 if ($version -lt 22) { throw '請先安裝 Node.js 22 或更新版。' }
 $path = Join-Path $env:LOCALAPPDATA 'GuansunPackageSync'
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
