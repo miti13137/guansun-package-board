@@ -29,13 +29,16 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(356, 2);
-  delete from public.package_counts;
+  delete from public.package_counts
+  where area in ('356巷2弄', '356巷', '大樓');
   insert into public.package_counts (area, address_label, package_count)
   select r.area, r.address_label, r.package_count
   from jsonb_populate_recordset(null::public.package_counts, p_rows) r;
   get diagnostics household_total = row_count;
 
-  select coalesce(sum(package_count), 0) into parcel_total from public.package_counts;
+  select coalesce(sum(package_count), 0) into parcel_total
+  from public.package_counts
+  where area in ('356巷2弄', '356巷', '大樓');
   insert into public.package_sync_status (id, last_success_at, total_packages, total_households)
   values (1, clock_timestamp(), parcel_total, household_total)
   on conflict (id) do update set
