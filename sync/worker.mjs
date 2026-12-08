@@ -1,6 +1,5 @@
 import { chromium } from "playwright-core";
 import { readFile, writeFile, rename, unlink } from "node:fs/promises";
-import { summarize } from "./households.mjs";
 
 const source = "https://www.kingnetsmart.com.tw/community/postalList.aspx";
 const project = "https://sabbmjzhprqiepwnqtvn.supabase.co";
@@ -11,6 +10,84 @@ if (process.argv[2] === "login") {
   const page = browser.pages()[0] ?? await browser.newPage();
   await page.goto(source);
   await new Promise(resolve => browser.once("close", resolve));
+  process.exit(0);
+}
+
+
+function summarizeAddresses(addresses) {
+  const totals = new Map();
+  for (const raw of addresses) {
+    const address = raw.normalize("NFKC").replace(/\s/g, "");
+    const lane = /^(?:新香街)?(356巷(?:2弄)?)(\d+號(?:之\d+)?(?:\d+樓(?:之\d+)?)?)$/.exec(address);
+    const building = /^(?:新香街)?(\d+)號(?:之\d+)?(?:\d+樓(?:之\d+)?)?$/.exec(address);
+    const number = Number(building?.[1]);
+    const knownBuilding = (number >= 302 && number <= 342) ||
+      [344, 346, 348, 350, 352, 354].includes(number) ||
+      (number >= 358 && number <= 364);
+    const area = lane?.[1] ?? (knownBuilding ? "大樓" : null);
+    const label = lane?.[2] ?? address.replace(/^新香街/, "");
+    if (!area || label.length > 24) {
+      throw new Error("有無法辨識的戶別格式，已保留上次白板資料");
+    }
+    const key = JSON.stringify([area, label]);
+    const row = totals.get(key) ?? {area, address_label:label, package_count:0};
+    row.package_count++;
+    totals.set(key, row);
+  }
+  return [...totals.values()];
+}
+
+function inspectUnreceived() {
+  const tbody = document.querySelector("table.tb-unreceived #body_unreceived");
+  const found = (document.body.innerText ?? "").match(/搜尋結果共計\s*([\d,]+)\s*筆/g);
+  const banner = (document.body.innerText ?? "").match(/([\d,]+)\s*未領取包裹/);
+  if (!tbody || !found || found.length !== 1 || !banner) return null;
+  const displayed = Number(found[0].replace(/[^\d]/g, ""));
+  const total = Number(banner[1].replace(/,/g, ""));
+  const table = tbody.closest("table");
+  const header = Array.from(table.rows).find(row => row.cells.length > 3 &&
+    /收件戶別\s*[/／]\s*收件人/.test(row.cells[3].innerText));
+  if (!header || displayed !== total) return null;
+  const rows = Array.from(tbody.rows);
+  if (total === 0 && rows.every(row => row.cells.length <= 1)) return {addresses:[]};
+  if (rows.length !== total || rows.some(row => row.cells.length !== header.cells.length)) return null;
+  const addresses = rows.map(row => row.cells[3].innerText.trim()
+    .split(/\r?\n/).map(line => line.trim()).find(Boolean));
+  return addresses.every(Boolean) ? {addresses} : null;
+}
+
+async function readSnapshot(browser) {
+  const page = browser.pages()[0] ?? await browser.newPage();
+  await page.goto(source, {timeout:15000});
+  if (page.url() !== source) throw new Error("智生活已離開包裹頁，請重新登入");
+  let handle;
+  try {
+    handle = await page.waitForFunction(inspectUnreceived, undefined, {timeout:15000});
+    const {addresses} = await handle.jsonValue();
+    return summarizeAddresses(addresses);
+  } catch (error) {
+    if (error.name !== "TimeoutError") throw error;
+    throw new Error("智生活清單欄位或筆數無法核對，已保留上次白板資料");
+  } finally {
+    await handle?.dispose();
+  }
+}
+
+if (process.argv[2] === "preview") {
+  const browser = await chromium.launchPersistentContext("profile", {channel:"msedge", headless:true});
+  try {
+    const rows = await readSnapshot(browser);
+    const total = rows.reduce((sum, row) => sum + row.package_count, 0);
+    console.log(JSON.stringify({
+      total,
+      households:rows.length,
+      areas:Object.fromEntries(["356巷","356巷2弄","大樓"].map(area =>
+        [area, rows.filter(row => row.area === area).reduce((sum, row) => sum + row.package_count, 0)]
+      ))
+    }, null, 2));
+  } finally {
+    await browser.close();
+  }
   process.exit(0);
 }
 
@@ -34,29 +111,8 @@ while (true) {
   const manual = await unlink("sync-now").then(() => true, () => false);
   if (manual || Date.now() >= due) {
     try {
-      const households = JSON.parse((await readFile("households.json", "utf8")).replace(/^\uFEFF/, ""));
-      if (!Object.keys(households).length) throw new Error("請先建立並核對戶別對照表");
       context ??= await chromium.launchPersistentContext("profile", {channel:"msedge", headless:true});
-      const page = context.pages()[0] ?? await context.newPage();
-      if (page.url() !== source) await page.goto(source, {timeout: 15000});
-      try {
-        await page.locator("table.tb-unreceived #body_unreceived").waitFor({state:"attached", timeout:10000});
-      } catch {
-        throw new Error("智生活登入逾時或未領清單無法開啟，請重新登入");
-      }
-      const payload = await page.evaluate(async () => {
-        const response = await fetch("/ajax/ajax.asmx/postalList_v2", {
-          method:"POST", credentials:"same-origin", cache:"no-store",
-          headers:{"Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"},
-          body:new URLSearchParams({page:"1-all",condition:",,,,,,0-1",funcName:"",sortColumn:""}),
-          signal:AbortSignal.timeout(15000)
-        });
-        if (!response.ok || response.redirected || !response.headers.get("content-type")?.includes("json")) {
-          throw new Error("智生活連線失敗或登入逾時，請重新登入");
-        }
-        return response.json();
-      });
-      const rows = summarize(payload, households);
+      const rows = await readSnapshot(context);
       const result = await fetch(project + "/rest/v1/rpc/replace_package_snapshot_v2", {
         method:"POST", headers:{apikey:key, "Content-Type":"application/json"},
         body:JSON.stringify({p_rows:rows}), signal:AbortSignal.timeout(15000)
