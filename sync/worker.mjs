@@ -91,12 +91,6 @@ if (process.argv[2] === "preview") {
   process.exit(0);
 }
 
-// The launcher passes the DPAPI-decrypted key over stdin under the same Windows user.
-const parts = [];
-for await (const part of process.stdin) parts.push(part);
-const key = Buffer.concat(parts).toString().trim();
-if (!/^sb_secret_[A-Za-z0-9_-]+$/.test(key)) throw new Error("需要 Supabase 秘密金鑰");
-
 let context;
 let lastSuccess = null;
 try {
@@ -106,13 +100,47 @@ async function status(message) {
   await writeFile("status.tmp", JSON.stringify({message, lastSuccess, checkedAt:new Date()}));
   await rename("status.tmp", "status.json");
 }
+// The launcher passes the DPAPI-decrypted key over stdin under the same Windows user.
+await status("正在讀取本機同步設定");
+const key = await new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error("等待同步金鑰逾時")), 10000);
+  process.stdin.setEncoding("utf8");
+  let input = "";
+  function finish(error) {
+    clearTimeout(timer);
+    process.stdin.removeListener("data", read);
+    process.stdin.pause();
+    if (error) reject(error);
+    else resolve(input.split(/\r?\n/, 1)[0].trim());
+  }
+  function read(part) {
+    input += part;
+    if (input.length > 1024) finish(new Error("同步金鑰格式錯誤"));
+    else if (/\r?\n/.test(input)) finish();
+  }
+  process.stdin.once("end", () => finish());
+  process.stdin.once("error", finish);
+  process.stdin.on("data", read);
+}).catch(async error => {
+  await status(error.message);
+  process.exit(1);
+});
+if (!/^sb_secret_[A-Za-z0-9_-]+$/.test(key)) {
+  await status("需要 sb_secret_ 開頭的 Supabase 秘密金鑰");
+  process.exit(1);
+}
+
 let due = 0;
 while (true) {
   const manual = await unlink("sync-now").then(() => true, () => false);
   if (manual || Date.now() >= due) {
     try {
-      context ??= await chromium.launchPersistentContext("profile", {channel:"msedge", headless:true});
+      if (!context) {
+        await status("正在開啟專用 Edge 並讀取智生活");
+        context = await chromium.launchPersistentContext("profile", {channel:"msedge", headless:true, timeout:20000});
+      }
       const rows = await readSnapshot(context);
+      if (!lastSuccess) await status("已讀取智生活，正在寫入 Supabase");
       const result = await fetch(project + "/rest/v1/rpc/replace_package_snapshot_v2", {
         method:"POST", headers:{apikey:key, "Content-Type":"application/json"},
         body:JSON.stringify({p_rows:rows}), signal:AbortSignal.timeout(15000)
