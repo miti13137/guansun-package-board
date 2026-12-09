@@ -65,18 +65,19 @@ main { max-width: 1500px; margin: auto; padding: 8px 16px 12px; }
   padding: 10px;
 }
 .item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 2px 5px;
   min-width: 0;
-  min-height: 58px;
+  min-height: 48px;
   padding: 4px 5px;
   background: #173d63;
   border-radius: 8px;
 }
 .household-label {
-  display: grid;
-  place-items: center;
+  flex: 1 1 auto;
   min-width: 0;
   padding-inline: 2px;
   text-align: center;
@@ -87,19 +88,20 @@ main { max-width: 1500px; margin: auto; padding: 8px 16px 12px; }
   line-height: 1.2;
 }
 .count {
-  justify-self: end;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
   text-align: center;
   background: #e3edf7;
   color: #243e60;
   border-radius: 4px;
   padding: 1px 4px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 750;
   line-height: 1.2;
   white-space: nowrap;
 }
 .items.is-compact { gap: 4px; padding: 6px; }
-.items.is-compact .item { min-height: 50px; padding: 3px 4px; }
+.items.is-compact .item { min-height: 42px; padding: 3px 4px; }
 .empty { grid-column: 1 / -1; padding: 22px 10px; text-align: center; color: #8793a2; }
 footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
 @media (min-width: 1050px) {
