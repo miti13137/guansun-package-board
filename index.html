@@ -68,16 +68,24 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
   padding: 8px;
   border: 1px solid #e3ebf4;
   border-radius: 10px;
-  font-size: 18px;
+  min-height: 56px;
 }
-.item > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.household-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #173d63;
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1.2;
+}
 .count {
-  background: #173d63;
-  color: white;
-  border-radius: 9px;
-  padding: 4px 7px;
-  font-size: 16px;
-  font-weight: bold;
+  flex: 0 0 auto;
+  background: #eef3f8;
+  color: #43576e;
+  border-radius: 6px;
+  padding: 3px 5px;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
 }
 .empty { grid-column: 1 / -1; padding: 22px 10px; text-align: center; color: #8793a2; }
@@ -93,7 +101,7 @@ footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
   .stat strong { font-size: 32px; }
   .areas { grid-template-columns: 1fr; gap: 12px; }
   .area h2 { font-size: 21px; }
-  .item { font-size: 18px; }
+  .household-label { font-size: 21px; }
 }
 </style>
 </head>
@@ -159,6 +167,7 @@ function renderAreas(rows) {
       item.className = "item";
 
       const label = document.createElement("span");
+      label.className = "household-label";
       label.textContent = safeText(row.address_label);
 
       const count = document.createElement("span");
