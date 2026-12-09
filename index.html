@@ -56,6 +56,10 @@ main { max-width: 1500px; margin: auto; padding: 8px 16px 12px; }
   color: #173d63;
   font-size: 23px;
 }
+.area[data-area="356巷2弄"] h2 { background: #e9e2f6; }
+.area[data-area="356巷"] h2 { background: #dceee6; }
+.area[data-area="外圍透天及大樓1樓"] h2 { background: #f6ebd4; }
+.area[data-area="大樓"] h2 { background: #dceaf8; }
 .area h2 small { float: right; font-size: 15px; margin-top: 5px; }
 .items {
   display: grid;
@@ -167,6 +171,7 @@ function renderAreas(rows) {
 
     const section = document.createElement("section");
     section.className = "area";
+    section.dataset.area = area;
 
     const heading = document.createElement("h2");
     heading.textContent = area;
