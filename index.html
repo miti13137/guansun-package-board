@@ -38,7 +38,13 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
 .stat strong { display: block; font-size: 40px; color: #173d63; }
 .stat span { color: #627083; }
 #notice { text-align: center; margin: 14px 0; color: #53657a; }
-.areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.areas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.area-stack { display: grid; gap: 16px; }
 .area {
   background: white;
   border-radius: 16px;
@@ -109,7 +115,8 @@ footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
   .summary { gap: 8px; }
   .stat { padding: 12px; }
   .stat strong { font-size: 32px; }
-  .areas { grid-template-columns: 1fr; gap: 12px; }
+  .areas { grid-template-columns: 1fr; }
+  .areas, .area-stack { gap: 12px; }
   .area h2 { font-size: 21px; }
   .household-label { font-size: 21px; }
 }
@@ -123,8 +130,8 @@ footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
 
 <main>
   <section class="summary">
-    <div class="stat"><strong id="totalPackages">—</strong><span>未領包裹總數</span></div>
     <div class="stat"><strong id="totalHouseholds">—</strong><span>待領住戶數</span></div>
+    <div class="stat"><strong id="totalPackages">—</strong><span>未領包裹總數</span></div>
   </section>
   <div id="notice" role="status">正在載入資料…</div>
   <section class="areas" id="areas"></section>
@@ -152,6 +159,8 @@ function safeText(value) {
 
 function renderAreas(rows) {
   const container = document.getElementById("areas");
+  const stack = document.createElement("div");
+  stack.className = "area-stack";
   container.replaceChildren();
 
   for (const area of DISPLAY_AREAS) {
@@ -199,8 +208,10 @@ function renderAreas(rows) {
     }
 
     section.appendChild(list);
-    container.appendChild(section);
+    const column = area === PERIMETER_AREA || area === "大樓" ? stack : container;
+    column.appendChild(section);
   }
+  container.appendChild(stack);
 }
 
 async function fetchTable(table, query = "") {
