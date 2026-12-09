@@ -14,30 +14,28 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px 24px;
   background: #173d63;
   color: white;
-  padding: 22px 18px;
-  text-align: center;
+  padding: 12px 16px;
 }
-h1 { margin: 0; font-size: clamp(25px, 4vw, 42px); }
-.subtitle { margin-top: 8px; opacity: .85; }
-main { max-width: 1500px; margin: auto; padding: 18px; }
+h1 { margin: 0; font-size: clamp(23px, 3vw, 36px); text-align: center; }
 .summary {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  color: #e3edf7;
+  font-size: 14px;
 }
-.stat {
-  background: white;
-  border-radius: 14px;
-  padding: 18px;
-  text-align: center;
-  box-shadow: 0 2px 10px #172b4610;
-}
-.stat strong { display: block; font-size: 40px; color: #173d63; }
-.stat span { color: #627083; }
-#notice { text-align: center; margin: 14px 0; color: #53657a; }
+.summary span { white-space: nowrap; }
+.summary strong { margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
+main { max-width: 1500px; margin: auto; padding: 8px 16px 12px; }
+#notice { text-align: center; margin: 3px 0 8px; color: #53657a; font-size: 14px; }
 .areas {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -104,17 +102,17 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
   font-weight: 600;
   white-space: nowrap;
 }
+.items.is-compact { gap: 4px; padding: 6px; }
+.items.is-compact .item { padding: 4px; min-height: 0; }
+.items.is-compact .household-label { min-height: 2.65em; }
 .empty { grid-column: 1 / -1; padding: 22px 10px; text-align: center; color: #8793a2; }
 footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
 @media (min-width: 1050px) {
   .items { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-  header { padding: 18px 10px; }
-  main { padding: 10px; }
-  .summary { gap: 8px; }
-  .stat { padding: 12px; }
-  .stat strong { font-size: 32px; }
+  header { padding: 9px 10px; }
+  main { padding: 6px 10px 10px; }
   .areas { grid-template-columns: 1fr; }
   .areas, .area-stack { gap: 12px; }
   .area h2 { font-size: 21px; }
@@ -125,14 +123,13 @@ footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
 <body>
 <header>
   <h1>觀日大地電子包裹白板</h1>
-  <div class="subtitle">未領包裹即時查詢</div>
+  <div class="summary">
+    <span>待領住戶<strong id="totalHouseholds">—</strong> 戶</span>
+    <span>未領包裹<strong id="totalPackages">—</strong> 件</span>
+  </div>
 </header>
 
 <main>
-  <section class="summary">
-    <div class="stat"><strong id="totalHouseholds">—</strong><span>待領住戶數</span></div>
-    <div class="stat"><strong id="totalPackages">—</strong><span>未領包裹總數</span></div>
-  </section>
   <div id="notice" role="status">正在載入資料…</div>
   <section class="areas" id="areas"></section>
 </main>
@@ -182,7 +179,7 @@ function renderAreas(rows) {
     section.appendChild(heading);
 
     const list = document.createElement("div");
-    list.className = "items";
+    list.className = records.length >= 10 ? "items is-compact" : "items";
 
     if (!records.length) {
       const empty = document.createElement("div");
