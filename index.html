@@ -65,46 +65,41 @@ main { max-width: 1500px; margin: auto; padding: 8px 16px 12px; }
   padding: 10px;
 }
 .item {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
   min-width: 0;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid #e3ebf4;
-  border-radius: 10px;
-  min-height: 56px;
+  min-height: 58px;
+  padding: 4px 5px;
+  background: #173d63;
+  border-radius: 8px;
 }
 .household-label {
   display: grid;
   place-items: center;
-  align-self: stretch;
-  flex: 1 1 0;
   min-width: 0;
-  min-height: 3em;
+  padding-inline: 2px;
   text-align: center;
   overflow-wrap: anywhere;
-  background: #173d63;
   color: #fff;
-  border-radius: 7px;
-  padding: 4px 6px;
   font-size: 22px;
   font-weight: 750;
   line-height: 1.2;
 }
 .count {
-  flex: 0 0 3.6em;
+  justify-self: end;
   text-align: center;
-  background: #eef3f8;
-  color: #43576e;
-  border-radius: 6px;
-  padding: 3px 5px;
-  font-size: 13px;
+  background: #e3edf7;
+  color: #243e60;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
   white-space: nowrap;
 }
 .items.is-compact { gap: 4px; padding: 6px; }
-.items.is-compact .item { padding: 4px; min-height: 0; }
-.items.is-compact .household-label { min-height: 2.65em; }
+.items.is-compact .item { min-height: 50px; padding: 3px 4px; }
 .empty { grid-column: 1 / -1; padding: 22px 10px; text-align: center; color: #8793a2; }
 footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
 @media (min-width: 1050px) {
