@@ -55,6 +55,7 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
 .area h2 small { float: right; font-size: 15px; margin-top: 5px; }
 .items {
   display: grid;
+  grid-auto-rows: 1fr;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 10px;
@@ -62,7 +63,6 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
 .item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   min-width: 0;
   gap: 6px;
   padding: 8px;
@@ -71,7 +71,13 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
   min-height: 56px;
 }
 .household-label {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  flex: 1 1 0;
   min-width: 0;
+  min-height: 3em;
+  text-align: center;
   overflow-wrap: anywhere;
   background: #173d63;
   color: #fff;
@@ -82,7 +88,8 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
   line-height: 1.2;
 }
 .count {
-  flex: 0 0 auto;
+  flex: 0 0 3.6em;
+  text-align: center;
   background: #eef3f8;
   color: #43576e;
   border-radius: 6px;
