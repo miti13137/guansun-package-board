@@ -38,7 +38,7 @@ main { max-width: 1500px; margin: auto; padding: 18px; }
 .stat strong { display: block; font-size: 40px; color: #173d63; }
 .stat span { color: #627083; }
 #notice { text-align: center; margin: 14px 0; color: #53657a; }
-.areas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .area {
   background: white;
   border-radius: 16px;
@@ -135,6 +135,16 @@ footer { text-align: center; color: #6b7888; padding: 18px; font-size: 14px; }
 const PROJECT_URL = "https://sabbmjzhprqiepwnqtvn.supabase.co";
 const PUBLISHABLE_KEY = "sb_publishable_sICfWEi8M3B_tG2a6aX-ww_rkXjkzMi";
 const AREA_NAMES = ["356巷2弄", "356巷", "大樓"];
+const PERIMETER_AREA = "外圍透天及大樓1樓";
+const DISPLAY_AREAS = ["356巷2弄", "356巷", PERIMETER_AREA, "大樓"];
+
+function displayArea(row) {
+  if (row.area !== "大樓") return row.area;
+  const label = safeText(row.address_label).normalize("NFKC").replace(/\s/g, "");
+  const home = /^(?:新香街)?(\d+)號(?:之\d+)?(?:1樓(?:之\d+)?)?$/.exec(label);
+  const number = Number(home?.[1]);
+  return number >= 302 && number <= 364 ? PERIMETER_AREA : row.area;
+}
 
 function safeText(value) {
   return String(value ?? "");
@@ -144,8 +154,8 @@ function renderAreas(rows) {
   const container = document.getElementById("areas");
   container.replaceChildren();
 
-  for (const area of AREA_NAMES) {
-    const records = rows.filter(row => row.area === area)
+  for (const area of DISPLAY_AREAS) {
+    const records = rows.filter(row => displayArea(row) === area)
       .sort((a, b) => safeText(a.address_label)
       .localeCompare(safeText(b.address_label), "zh-Hant", {numeric: true}));
 
