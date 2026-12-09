@@ -31,8 +31,8 @@ begin
   perform pg_advisory_xact_lock(356, 2);
   delete from public.package_counts
   where area in ('356巷2弄', '356巷', '大樓');
-  insert into public.package_counts (area, address_label, package_count)
-  select r.area, r.address_label, r.package_count
+  insert into public.package_counts (household_id, area, address_label, package_count)
+  select jsonb_build_array(r.area, r.address_label)::text, r.area, r.address_label, r.package_count
   from jsonb_populate_recordset(null::public.package_counts, p_rows) r;
   get diagnostics household_total = row_count;
 
