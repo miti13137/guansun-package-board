@@ -37,7 +37,7 @@ function summarizeAddresses(addresses) {
   return [...totals.values()];
 }
 
-function inspectUnreceived() {
+function inspectUnreceived(requireRows) {
   const tbody = document.querySelector("table.tb-unreceived #body_unreceived");
   const found = (document.body.innerText ?? "").match(/搜尋結果共計\s*([\d,]+)\s*筆/g);
   const banner = (document.body.innerText ?? "").match(/([\d,]+)\s*未領取包裹/);
@@ -49,11 +49,29 @@ function inspectUnreceived() {
     /收件戶別\s*[/／]\s*收件人/.test(row.cells[3].innerText));
   if (!header || displayed !== total) return null;
   const rows = Array.from(tbody.rows);
-  if (total === 0 && rows.every(row => row.cells.length <= 1)) return {addresses:[]};
+  if (total === 0) {
+    return !requireRows && rows.every(row => row.cells.length <= 1) ? {addresses:[]} : null;
+  }
   if (rows.length !== total || rows.some(row => row.cells.length !== header.cells.length)) return null;
   const addresses = rows.map(row => row.cells[3].innerText.trim()
     .split(/\r?\n/).map(line => line.trim()).find(Boolean));
   return addresses.every(Boolean) ? {addresses} : null;
+}
+
+
+async function verifyEmptyList() {
+  const response = await fetch("/ajax/ajax.asmx/postalList_v2", {
+    method:"POST", credentials:"same-origin", cache:"no-store",
+    headers:{"Content-Type":"application/x-www-form-urlencoded; charset=UTF-8"},
+    body:new URLSearchParams({page:"1-all", condition:",,,,,,0-1", funcName:"", sortColumn:""}),
+    signal:AbortSignal.timeout(10000)
+  });
+  if (!response.ok || response.redirected || !response.headers.get("content-type")?.includes("json")) {
+    return false;
+  }
+  const payload = await response.json();
+  const list = typeof payload.list === "string" ? JSON.parse(payload.list) : payload.list;
+  return Array.isArray(list) && list.length === 0;
 }
 
 async function readSnapshot(browser) {
@@ -63,7 +81,16 @@ async function readSnapshot(browser) {
   let handle;
   try {
     handle = await page.waitForFunction(inspectUnreceived, undefined, {timeout:15000});
-    const {addresses} = await handle.jsonValue();
+    let {addresses} = await handle.jsonValue();
+    if (addresses.length === 0) {
+      const emptyConfirmed = await page.evaluate(verifyEmptyList).catch(() => false);
+      if (!emptyConfirmed) {
+        await handle.dispose();
+        handle = undefined;
+        handle = await page.waitForFunction(inspectUnreceived, true, {timeout:15000});
+        ({addresses} = await handle.jsonValue());
+      }
+    }
     return summarizeAddresses(addresses);
   } catch (error) {
     if (error.name !== "TimeoutError") throw error;
