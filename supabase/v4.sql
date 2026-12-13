@@ -158,4 +158,9 @@ $$;
 revoke all on function public.submit_package_snapshot_v4(text, uuid, jsonb, integer) from public, authenticated;
 grant execute on function public.submit_package_snapshot_v4(text, uuid, jsonb, integer) to anon;
 
+alter table package_v4.devices enable row level security;
+alter table package_v4.settings enable row level security;
+alter table package_v4.snapshots enable row level security;
+alter table package_v4.events enable row level security;
+
 commit;
