@@ -14,7 +14,7 @@ if (process.argv.includes("--bridge")) {
 }
 
 const bridgeUrl = process.env.GUANSUN_V4_BRIDGE_URL ??
-  "https://guansun-package.pages.dev/v4-device.html";
+  "https://miti13137.github.io/guansun-package-board/v4-device.html";
 const source = readFileSync(new URL("./bookmark.js", import.meta.url), "utf8");
 const script = `(async()=>{ ${source}\nawait runBookmark(${JSON.stringify(bridgeUrl)}); })().catch(()=>alert("V4 同步無法啟動，請聯絡管理員。"));void 0;`;
 const bookmark = "javascript:" + encodeURIComponent(script);
