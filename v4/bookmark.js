@@ -46,7 +46,7 @@ function inspectUnreceived(document) {
 }
 
 
-async function runBookmark(project, publicKey) {
+async function runBookmark(bridgeUrl) {
   const source = "https://www.kingnetsmart.com.tw/community/postalList.aspx";
   if (location.origin + location.pathname !== source) {
     alert("請先登入智生活並開啟未領包裹頁面。");
@@ -54,25 +54,27 @@ async function runBookmark(project, publicKey) {
   }
 
   const instance = "__guansunPackageSyncV4";
-  const storageKey = "guansun-package-device-v4";
   if (window[instance]) {
     alert("此頁已啟動 V4 同步。");
     return;
   }
 
-  const verifiedKey = storageKey + "-verified";
-  const toHex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-  let token = localStorage.getItem(storageKey);
-  const showFingerprint = async () => {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-    prompt("請只複製下方設備指紋給管理員。授權後再點一次書籤。", toHex(new Uint8Array(digest)));
-  };
-  if (!token) {
-    if (!confirm("首次設定限管理員操作。要為這個 Chrome 設定檔建立 V4 設備授權嗎？")) return;
-    token = toHex(crypto.getRandomValues(new Uint8Array(32)));
-    localStorage.setItem(storageKey, token);
-    localStorage.removeItem(verifiedKey);
-    await showFingerprint();
+  const bridgeOrigin = new URL(bridgeUrl).origin;
+  let ready = false;
+  let pending;
+  let bridge;
+  function onBridgeMessage(event) {
+    if (event.origin !== bridgeOrigin || event.source !== bridge) return;
+    if (event.data?.type === "guansun-v4-ready") ready = true;
+    if (event.data?.type === "guansun-v4-result" && event.data.id === pending?.id) {
+      pending.resolve(event.data);
+    }
+  }
+  window.addEventListener("message", onBridgeMessage);
+  bridge = window.open(bridgeUrl, "_blank", "popup,width=510,height=340");
+  if (!bridge) {
+    window.removeEventListener("message", onBridgeMessage);
+    alert("請允許智生活開啟 V4 設備授權視窗，再點一次書籤。");
     return;
   }
 
@@ -86,6 +88,7 @@ async function runBookmark(project, publicKey) {
 
   const stop = message => {
     status.textContent = message;
+    window.removeEventListener("message", onBridgeMessage);
     delete window[instance];
   };
 
@@ -154,14 +157,20 @@ async function runBookmark(project, publicKey) {
   }
 
   async function submit(snapshot) {
-    const response = await fetch(project + "/rest/v1/rpc/submit_package_snapshot_v4", {
-      method:"POST",
-      headers:{apikey:publicKey, "Content-Type":"application/json"},
-      body:JSON.stringify({...snapshot, device_token:token}),
-      signal:AbortSignal.timeout(12000)
-    });
-    if (!response.ok) throw new Error("network");
-    return response.json();
+    if (bridge.closed) throw new Error("bridge_closed");
+    if (!ready) throw new Error("network");
+    let timer;
+    try {
+      return await new Promise((resolve, reject) => {
+        pending = {id:snapshot.request_id, resolve};
+        timer = setTimeout(() => reject(new Error("network")), 14000);
+        bridge.postMessage({type:"guansun-v4-submit", id:snapshot.request_id,
+          rows:snapshot.package_rows, total:snapshot.source_total}, bridgeOrigin);
+      });
+    } finally {
+      clearTimeout(timer);
+      pending = undefined;
+    }
   }
 
   async function tick() {
@@ -174,20 +183,11 @@ async function runBookmark(project, publicKey) {
         stop("V4 設備授權已暫停，請聯絡管理員。");
         return;
       }
-      if (reply.result === "unauthorized") {
-        if (localStorage.getItem(verifiedKey)) {
-          localStorage.removeItem(storageKey);
-          localStorage.removeItem(verifiedKey);
-          stop("V4 設備授權無效，請聯絡管理員。");
-        } else {
-          stop("V4 設備授權尚未開通。");
-          await showFingerprint();
-        }
+      if (["unauthorized", "needs_pairing"].includes(reply.result)) {
+        stop("請在 V4 設備授權視窗完成首次配對。");
         return;
       }
-      if (["accepted", "confirm", "limited"].includes(reply.result)) {
-        localStorage.setItem(verifiedKey, "yes");
-      }
+      if (reply.result === "network") throw new Error("network");
       const clock = new Date().toLocaleTimeString("zh-TW");
       status.textContent = {
         accepted: (reply.live ? "V4 已同步" : "V4 測試同步") + "　" + clock + "　" + snapshot.source_total + " 件",
@@ -195,6 +195,10 @@ async function runBookmark(project, publicKey) {
         limited: "V4 稍後自動同步"
       }[reply.result] ?? "V4 資料驗證失敗，已保留上次資料";
     } catch (error) {
+      if (error.message === "bridge_closed") {
+        stop("V4 設備授權視窗已關閉，請再點一次書籤。");
+        return;
+      }
       if (error.message === "login") {
         stop("智生活登入已失效，請重新登入後點擊 V4 書籤。");
         return;

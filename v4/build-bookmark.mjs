@@ -7,8 +7,16 @@ if (!project || !key || !JSON.parse(key).startsWith("sb_publishable_")) {
   throw new Error("Public Supabase configuration was not found");
 }
 
+if (process.argv.includes("--bridge")) {
+  const template = readFileSync(new URL("./device-bridge.html", import.meta.url), "utf8");
+  process.stdout.write(template.replace("__PROJECT__", project).replace("__PUBLIC_KEY__", key));
+  process.exit(0);
+}
+
+const bridgeUrl = process.env.GUANSUN_V4_BRIDGE_URL ??
+  "https://guansun-package.pages.dev/v4-device.html";
 const source = readFileSync(new URL("./bookmark.js", import.meta.url), "utf8");
-const script = `(async()=>{ ${source}\nawait runBookmark(${project}, ${key}); })().catch(()=>alert("V4 同步無法啟動，請聯絡管理員。"));void 0;`;
+const script = `(async()=>{ ${source}\nawait runBookmark(${JSON.stringify(bridgeUrl)}); })().catch(()=>alert("V4 同步無法啟動，請聯絡管理員。"));void 0;`;
 const bookmark = "javascript:" + encodeURIComponent(script);
 if (process.argv.includes("--chrome")) {
   process.stdout.write(`<!DOCTYPE NETSCAPE-Bookmark-file-1>

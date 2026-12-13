@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>觀日大地 V4 設備授權</title>
+<style>
+body { font: 16px/1.6 system-ui, sans-serif; margin: 24px; color: #16304b; }
+input { box-sizing: border-box; width: 100%; font: 13px monospace; }
+</style>
+<h1>V4 設備授權</h1>
+<p id="status" role="status"></p>
+<button id="pair" hidden>建立設備指紋</button>
+<input id="fingerprint" aria-label="設備指紋" readonly hidden>
+<script>
+const portal = "https://www.kingnetsmart.com.tw";
+const project = "https://sabbmjzhprqiepwnqtvn.supabase.co";
+const publicKey = "sb_publishable_sICfWEi8M3B_tG2a6aX-ww_rkXjkzMi";
+const storageKey = "guansun-device-v4";
+const status = document.getElementById("status");
+const pair = document.getElementById("pair");
+const fingerprint = document.getElementById("fingerprint");
+const openerWindow = window.opener;
+const tokenPattern = /^[a-f0-9]{64}$/;
+const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+
+async function showFingerprint(token) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  fingerprint.value = hex(new Uint8Array(digest));
+  fingerprint.hidden = false;
+  status.textContent = "請將設備指紋交給管理員登記，再回智生活點一次 V4 書籤。";
+}
+
+const storedToken = localStorage.getItem(storageKey);
+if (!tokenPattern.test(storedToken ?? "")) {
+  status.textContent = "請由管理員首次設定此 Chrome 設定檔。";
+  pair.hidden = false;
+} else {
+  status.textContent = "設備已配對。同步期間請保持此視窗開啟。";
+}
+pair.addEventListener("click", async () => {
+  const existing = localStorage.getItem(storageKey);
+  const token = tokenPattern.test(existing ?? "") ? existing : hex(crypto.getRandomValues(new Uint8Array(32)));
+  localStorage.setItem(storageKey, token);
+  pair.hidden = true;
+  await showFingerprint(token);
+});
+window.addEventListener("message", async event => {
+  if (event.origin !== portal || event.source !== openerWindow || !openerWindow) return;
+  const message = event.data;
+  if (message?.type !== "guansun-v4-submit" ||
+      typeof message.id !== "string" || !Array.isArray(message.rows) ||
+      !Number.isInteger(message.total) || message.rows.length > 500) return;
+  const reply = result => openerWindow.postMessage({type:"guansun-v4-result", id:message.id, ...result}, portal);
+  const token = localStorage.getItem(storageKey);
+  if (!tokenPattern.test(token ?? "")) {
+    reply({result:"needs_pairing"});
+    return;
+  }
+  try {
+    const response = await fetch(project + "/rest/v1/rpc/submit_package_snapshot_v4", {
+      method:"POST",
+      headers:{apikey:publicKey, "Content-Type":"application/json"},
+      body:JSON.stringify({request_id:message.id, package_rows:message.rows, source_total:message.total, device_token:token}),
+      signal:AbortSignal.timeout(12000)
+    });
+    if (!response.ok) throw new Error("network");
+    const result = await response.json();
+    if (result.result === "unauthorized") await showFingerprint(token);
+    if (result.result === "accepted") {
+      fingerprint.hidden = true;
+      status.textContent = "最近同步 " + new Date().toLocaleTimeString("zh-TW") + "　" + message.total + " 件。";
+    }
+    reply({result:result.result, live:result.live === true});
+  } catch {
+    reply({result:"network"});
+  }
+});
+openerWindow?.postMessage({type:"guansun-v4-ready"}, portal);
+</script>
