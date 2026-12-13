@@ -21,8 +21,16 @@ returning id;
 - 從觀日大地帳號登入，核對未領頁面與 V4 平行快照的戶別及件數。
 - 在實際 Chrome 驗證新增、領取、真正零件、兩班登出再登入及中斷網路。零件和大幅下降需兩次一致讀取。
 - 確認各班登入後皆指向觀日大地。以另一個社區的工作階段進行誤用測試。完成社區身分驗證前維持平行模式。
-- 驗收通過後，先停止舊同步程式，再將 `package_v4.settings.live_device` 設為驗收的設備 UUID。正式模式僅允許此一設備更新白板。
-- 回復舊版時，將 `package_v4.settings.live_device` 設回 `null`，並重新啟動舊同步。原有白板網址和資料表保持可用。
+- 正式切換時，在同一交易設定 `package_v4.settings.live_device` 為已驗收的設備 UUID，並暫停 `service_role` 執行舊版兩個快照函式的權限。V4 的資料庫函式仍以其擁有者身分呼叫舊有交易式更新函式。
+- 回復舊版時，先執行以下交易，再重新啟動原同步書籤。舊版快照函式及原白板網址可繼續使用。
+
+```sql
+begin;
+update package_v4.settings set live_device = null where id;
+grant execute on function public.apply_package_snapshot(jsonb) to service_role;
+grant execute on function public.replace_package_snapshot_v2(jsonb) to service_role;
+commit;
+```
 
 ```sql
 select captured_at, result, live, total
