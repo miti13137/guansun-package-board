@@ -4,7 +4,7 @@
 
 ## 首次授權
 
-管理員在可信的環境用 `node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'` 生成專用授權碼。以 SHA-256 雜湊設備授權碼的 64 個 UTF-8 字元，將 64 位十六進位的雜湊寫入 SQL。資料庫只需要雜湊值。
+管理員先執行 `node v4/build-bookmark.mjs --chrome` 匯出 Chrome 書籤 HTML，或以 `node v4/build-bookmark.mjs` 產生書籤網址。將書籤安裝在指定的 Chrome 使用者設定檔。登入智生活並開啟未領包裹頁面後，首次點書籤會建立設備授權碼，並顯示可供管理員複製的設備指紋。資料庫只需要指紋。
 
 ```sql
 insert into package_v4.devices (label, token_hash)
@@ -12,7 +12,7 @@ values ('管理室 Chrome', decode('<SHA-256 雜湊>', 'hex'))
 returning id;
 ```
 
-以 `node v4/build-bookmark.mjs` 產生書籤網址。管理員在指定 Chrome 使用者設定檔登入智生活並開啟未領包裹頁面，點擊書籤並輸入該設備的授權碼。首次成功同步後，設備碼保存在該使用者設定檔的智生活站點儲存空間。每次交班重新登入後，在未領包裹頁面點一次書籤。頁面需保持開啟，背景分頁計時受 Chrome 調度。
+管理員登記指紋後，再點一次書籤啟動同步。設備碼從建立時就保存在該設定檔的智生活站點儲存空間。每次交班重新登入後，在未領包裹頁面點一次書籤。頁面需保持開啟，背景分頁計時受 Chrome 調度。
 
 設備碼僅具備更新包裹快照的權限，書籤只包含公開 Supabase 專案設定。請使用專用 Chrome 使用者設定檔。能存取該設定檔或以智生活網頁來源執行程式碼者，有機會複製設備碼。清除站點資料或更換設定檔後，需要重新授權。
 

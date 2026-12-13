@@ -60,15 +60,20 @@ async function runBookmark(project, publicKey) {
     return;
   }
 
+  const verifiedKey = storageKey + "-verified";
+  const toHex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
   let token = localStorage.getItem(storageKey);
+  const showFingerprint = async () => {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+    prompt("請只複製下方設備指紋給管理員。授權後再點一次書籤。", toHex(new Uint8Array(digest)));
+  };
   if (!token) {
-    token = prompt("由管理員首次輸入此瀏覽器專用的 V4 設備授權碼。");
-    if (!token) return;
-    token = token.trim();
-    if (!/^[0-9a-f]{64}$/.test(token)) {
-      alert("設備授權碼格式錯誤。");
-      return;
-    }
+    if (!confirm("首次設定限管理員操作。要為這個 Chrome 設定檔建立 V4 設備授權嗎？")) return;
+    token = toHex(crypto.getRandomValues(new Uint8Array(32)));
+    localStorage.setItem(storageKey, token);
+    localStorage.removeItem(verifiedKey);
+    await showFingerprint();
+    return;
   }
 
   document.getElementById("guansun-v4-status")?.remove();
@@ -170,12 +175,18 @@ async function runBookmark(project, publicKey) {
         return;
       }
       if (reply.result === "unauthorized") {
-        localStorage.removeItem(storageKey);
-        stop("V4 設備授權無效，請聯絡管理員。");
+        if (localStorage.getItem(verifiedKey)) {
+          localStorage.removeItem(storageKey);
+          localStorage.removeItem(verifiedKey);
+          stop("V4 設備授權無效，請聯絡管理員。");
+        } else {
+          stop("V4 設備授權尚未開通。");
+          await showFingerprint();
+        }
         return;
       }
       if (["accepted", "confirm", "limited"].includes(reply.result)) {
-        localStorage.setItem(storageKey, token);
+        localStorage.setItem(verifiedKey, "yes");
       }
       const clock = new Date().toLocaleTimeString("zh-TW");
       status.textContent = {

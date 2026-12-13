@@ -9,4 +9,16 @@ if (!project || !key || !JSON.parse(key).startsWith("sb_publishable_")) {
 
 const source = readFileSync(new URL("./bookmark.js", import.meta.url), "utf8");
 const script = `(async()=>{ ${source}\nawait runBookmark(${project}, ${key}); })().catch(()=>alert("V4 同步無法啟動，請聯絡管理員。"));void 0;`;
-process.stdout.write("javascript:" + encodeURIComponent(script) + "\n");
+const bookmark = "javascript:" + encodeURIComponent(script);
+if (process.argv.includes("--chrome")) {
+  process.stdout.write(`<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
+<TITLE>觀日大地 V4 測試書籤</TITLE>
+<H1>觀日大地 V4 測試書籤</H1>
+<DL><p>
+  <DT><A HREF="${bookmark}">觀日大地 V4 同步測試</A>
+</DL><p>
+`);
+} else {
+  process.stdout.write(bookmark + "\n");
+}
