@@ -54,10 +54,12 @@ async function runBookmark(bridgeUrl) {
   }
 
   const instance = "__guansunPackageSyncV4";
-  if (window[instance]) {
-    alert("此頁已啟動 V4 同步。");
+  const previous = window[instance];
+  if (previous && !previous.bridge.closed) {
+    previous.showRunning();
     return;
   }
+  previous?.stop();
 
   const bridgeOrigin = new URL(bridgeUrl).origin;
   let ready = false;
@@ -71,7 +73,7 @@ async function runBookmark(bridgeUrl) {
     }
   }
   window.addEventListener("message", onBridgeMessage);
-  bridge = window.open(bridgeUrl, "_blank", "popup,width=510,height=340");
+  bridge = window.open(bridgeUrl, "guansunV4DeviceAuthorization", "popup,width=510,height=340");
   if (!bridge) {
     window.removeEventListener("message", onBridgeMessage);
     alert("請允許智生活開啟 V4 設備授權視窗，再點一次書籤。");
@@ -84,13 +86,25 @@ async function runBookmark(bridgeUrl) {
   status.setAttribute("role", "status");
   status.style.cssText = "position:fixed;bottom:10px;right:10px;z-index:2147483647;background:#16304b;color:white;padding:8px;font:14px sans-serif";
   document.body.append(status);
-  window[instance] = true;
-
+  let active = true;
+  let nextTick;
+  let lastSuccess = "";
   const stop = message => {
-    status.textContent = message;
+    active = false;
+    clearTimeout(nextTick);
+    if (message) status.textContent = message;
     window.removeEventListener("message", onBridgeMessage);
-    delete window[instance];
+    if (window[instance] === session) delete window[instance];
   };
+  const session = {
+    bridge,
+    stop,
+    showRunning() {
+      status.textContent = lastSuccess || "V4 同步已啟動，正在等待同步。";
+    }
+  };
+  window[instance] = session;
+  session.showRunning();
 
   function checkResponse(response) {
     if (response.redirected || [401, 403].includes(response.status)) {
@@ -177,8 +191,10 @@ async function runBookmark(bridgeUrl) {
     const started = Date.now();
     try {
       const snapshot = await readCurrent();
+      if (!active) return;
       if (location.origin + location.pathname !== source) throw new Error("login");
       const reply = await submit(snapshot);
+      if (!active) return;
       if (reply.result === "paused") {
         stop("V4 設備授權已暫停，請聯絡管理員。");
         return;
@@ -189,12 +205,16 @@ async function runBookmark(bridgeUrl) {
       }
       if (reply.result === "network") throw new Error("network");
       const clock = new Date().toLocaleTimeString("zh-TW");
+      if (reply.result === "accepted") {
+        lastSuccess = (reply.live ? "V4 已同步" : "V4 測試同步") + "　" + clock + "　" + snapshot.source_total + " 件";
+      }
       status.textContent = {
-        accepted: (reply.live ? "V4 已同步" : "V4 測試同步") + "　" + clock + "　" + snapshot.source_total + " 件",
+        accepted: lastSuccess,
         confirm: "V4 等待下一次讀取確認件數",
         limited: "V4 稍後自動同步"
       }[reply.result] ?? "V4 資料驗證失敗，已保留上次資料";
     } catch (error) {
+      if (!active) return;
       if (error.message === "bridge_closed") {
         stop("V4 設備授權視窗已關閉，請再點一次書籤。");
         return;
@@ -208,7 +228,7 @@ async function runBookmark(bridgeUrl) {
         ? "V4 連線異常，將自動重試"
         : "V4 未能核對完整清單，已保留上次資料";
     }
-    setTimeout(tick, Math.max(1000, 60000 - (Date.now() - started)));
+    if (active) nextTick = setTimeout(tick, Math.max(1000, 60000 - (Date.now() - started)));
   }
 
   await tick();
